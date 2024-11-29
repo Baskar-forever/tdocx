@@ -4,8 +4,25 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from pymongo import MongoClient
 from datetime import datetime, timedelta
 from flask_jwt_extended import jwt_required, JWTManager, create_access_token
+import os 
+from openai import AzureOpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+azure_api_key=os.getenv("AZURE_OPENAI_API_KEY")
+azure_bash_url=os.getenv("AZURE_OPENAI_ENDPOINT")
+azure_api_version=os.getenv("OPENAI_API_VERSION")
+
+mongo_url=os.getenv("MONGO_CONNECTION_URL")
+
 
 app = Flask(__name__)
+
+azure_client = AzureOpenAI(api_key=azure_api_key,api_version=azure_api_version,
+    azure_endpoint=azure_bash_url)
+
 CORS(app, resources={r"/*": {"origins": "http://localhost:3000"}})
 app.config['SECRET_KEY'] = 'nvjwvvowjmncjncjwenifowefe'  # Change this to a secure secret key
 app.config['JWT_SECRET_KEY'] = 'jcnsjcvjsdvsjvbsdjlvbsjvbslj'
@@ -13,9 +30,19 @@ app.config['JWT_TOKEN_LOCATION'] = ['headers']
 jwt = JWTManager(app)
 
 # MongoDB connection
-client = MongoClient('mongodb+srv://baskaradopleai:baskar93444@cluster0.lv0ld2i.mongodb.net/')
-db = client['LoginPage']
+mongo_client = MongoClient(mongo_url)
+db = mongo_client['LoginPage']
 users_collection = db['user_details']
+
+
+def response(user_question):
+    response = azure_client.chat.completions.create(
+            model="GPT-4o", # replace with the model deployment name of your o1-preview, or o1-mini model
+            messages=[
+                {"role": "system", "content": "you are helfull ai assitant  to answer the user question"},
+                {"role": "user", "content": f"{user_question}"}
+            ])
+    return response.choices[0].message.content
 
 @app.route('/api/register', methods=['POST'])
 def register():
@@ -70,10 +97,10 @@ def process_chat():
 
     # Your chat processing logic here
     # This is a placeholder response
-    response = f"Received input: {user_input}. Selected options: {dropdown1}, {dropdown2}"
+    bot_response = response(user_input)
 
     return jsonify({
-        'response': response
+        'response': bot_response
     })
 
 if __name__ == '__main__':

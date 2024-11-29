@@ -1,122 +1,211 @@
-import React, { useState, useEffect ,useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
-import { User, Bot, SendHorizontal, Clipboard, CheckCheck } from 'lucide-react';
+import { User, Bot, SendHorizontal, Clipboard, CheckCheck, Loader2 } from 'lucide-react';
 
 function Dashboard() {
   const [userEmail, setUserEmail] = useState('');
   const [dropdown1, setDropdown1] = useState('');
   const [dropdown2, setDropdown2] = useState('');
   const [chatInput, setChatInput] = useState('');
-  const [chatResponse, setChatResponse] = useState('');
-  const [dropdown1Options] = useState(['Data Analysis', 'Machine Learning', 'Web Development']);
-  const [dropdown2Options] = useState(['Beginner', 'Intermediate', 'Advanced']);
   const [chats, setChats] = useState([]);
   const [selectedChatId, setSelectedChatId] = useState(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const dropdown1Options = ['Data Analysis', 'Machine Learning', 'Web Development'];
+  const dropdown2Options = ['Beginner', 'Intermediate', 'Advanced'];
+  
   const chatEndRef = useRef(null);
+  const chatContainerRef = useRef(null);
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chats, selectedChatId]);
-
-
+  // Authentication and initial setup
   useEffect(() => {
     const token = localStorage.getItem('token');
-    
     if (!token) {
       window.location.href = '/';
       return;
     }
-
     setUserEmail(localStorage.getItem('email') || 'User');
   }, []);
 
+  // Scroll to bottom when chats change
+  const scrollToBottom = useCallback(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [chats, selectedChatId, isLoading, scrollToBottom]);
+
+  // Logout handler
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('email');
     window.location.href = '/';
   };
 
+  // Create new chat
   const handleNewChat = () => {
     const newChatId = Date.now();
     setChats(prevChats => [...prevChats, { id: newChatId, messages: [] }]);
     setSelectedChatId(newChatId);
-    return newChatId; // Return new chat ID
+    return newChatId;
   };
 
-  
+  // Send message handler
   const handleSendMessage = async (e) => {
-    if (e) e.preventDefault(); // Prevent default only if an event is passed
-  
+    if (e) e.preventDefault();
+    
     const token = localStorage.getItem('token');
-    if (!token) {
-      alert('You are not logged in');
-      return;
-    }
-  
-    if (!chatInput.trim()) return; // Do nothing if the input is empty
-  
-    let currentChatId = selectedChatId;
-    if (!currentChatId) {
-      currentChatId = handleNewChat(); // Create a new chat if none is selected
-    }
-  
+    if (!token || !chatInput.trim()) return;
+
+    const currentChatId = selectedChatId || handleNewChat();
+
+    // Prepare user message
+    const newUserMessage = {
+      id: Date.now(),
+      user: chatInput,
+      bot: null,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'sending'
+    };
+
+    // Add user message to chat
+    setChats((prevChats) =>
+      prevChats.map((chat) =>
+        chat.id === currentChatId
+          ? { ...chat, messages: [...chat.messages, newUserMessage] }
+          : chat
+      )
+    );
+
+    // Reset input and set loading
+    setChatInput('');
+    setIsLoading(true);
+
     try {
-      console.log("User Input:", chatInput);
-  
       const response = await axios.post('http://localhost:5000/api/chat', {
         input: chatInput,
         dropdown1,
         dropdown2,
       });
-  
-      const newMessage = {
-        id: Date.now(),
-        user: chatInput,
-        bot: response.data.response,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-  
-      // Add the new message to the correct chat
+
+      // Update chat with bot response
       setChats((prevChats) =>
         prevChats.map((chat) =>
           chat.id === currentChatId
-            ? { ...chat, messages: [...chat.messages, newMessage] }
+            ? {
+                ...chat,
+                messages: chat.messages.map((msg, index, arr) =>
+                  index === arr.length - 1
+                    ? {
+                        ...msg,
+                        bot: response.data.response,
+                        status: 'complete',
+                        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      }
+                    : msg
+                )
+              }
             : chat
         )
       );
-  
-      setChatResponse(response.data.response); // Update the chat response
-      setChatInput(''); // Clear the input box
     } catch (error) {
       console.error('Error sending message:', error);
-      setChatResponse('Error processing your request');
+      
+      // Update last message with error
+      setChats((prevChats) =>
+        prevChats.map((chat) =>
+          chat.id === currentChatId
+            ? {
+                ...chat,
+                messages: chat.messages.map((msg, index, arr) =>
+                  index === arr.length - 1
+                    ? {
+                        ...msg,
+                        bot: 'Error processing your request',
+                        status: 'error',
+                        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      }
+                    : msg
+                )
+              }
+            : chat
+        )
+      );
+    } finally {
+      setIsLoading(false);
     }
   };
-  
 
+  // Select a chat
   const selectChat = (chatId) => {
-    const selectedChat = chats.find(chat => chat.id === chatId);
     setSelectedChatId(chatId);
-    
-    // Set last message if exists, otherwise reset chatResponse
-    if (selectedChat && selectedChat.messages.length > 0) {
-      const lastMessage = selectedChat.messages[selectedChat.messages.length - 1];
-      setChatResponse(lastMessage.bot);
-    } else {
-      setChatResponse('');
-    }
   };
 
+  // Copy message to clipboard
   const copyToClipboard = (message) => {
-    // Choose what to copy (e.g., bot's response or user's message)
-    const textToCopy = message.bot; // Change this to message.user if needed
-    navigator.clipboard.writeText(textToCopy);
+    navigator.clipboard.writeText(message.bot);
     setCopiedMessageId(message.id);
     setTimeout(() => setCopiedMessageId(null), 2000);
   };
 
+  const renderMessage = (message) => (
+    <div key={message.id} className="mb-4 group">
+      {/* User Message */}
+      <div className="flex justify-end items-start space-x-2 mb-2">
+        <div className="bg-white/10 px-4 py-3 rounded-2xl max-w-[70%] 
+          text-right break-words border border-white/10 
+          relative group-hover:bg-white/20 transition-all duration-300">
+          <div className="flex items-center justify-end space-x-2">
+            <span className="text-white/80">{message.user}</span>
+            <User className="w-5 h-5 text-pink-400" />
+          </div>
+          <span className="text-xs text-white/50 block mt-1">{message.timestamp}</span>
+        </div>
+      </div>
+  
+      {/* Bot Response */}
+      {message.bot !== null || message.status === 'sending' ? (
+        <div className="flex justify-start items-start space-x-2 relative group">
+          <Bot className="w-6 h-6 text-purple-400 mt-2" />
+          <div className={`px-4 py-3 rounded-2xl max-w-[70%] 
+            text-left break-words border relative group-hover:bg-purple-800/60 transition-all duration-300
+            ${message.status === 'error' ? 'bg-red-800/50 border-red-700/30' : 'bg-purple-800/50 border-purple-700/30'}`}>
+            
+            {/* Loader or Bot Message */}
+            {message.status === 'sending' ? (
+              <div className="flex items-center">
+                <Loader2 className="w-5 h-5 mr-2 animate-spin text-white/50" />
+                <span className="text-white/50">Generating response...</span>
+              </div>
+            ) : (
+              <>
+                <span className={`${message.status === 'error' ? 'text-red-200' : 'text-white/90'}`}>
+                  {message.bot}
+                </span>
+                <span className="text-xs text-white/50 block mt-1">{message.timestamp}</span>
+                
+                {/* Clipboard Button */}
+                <button 
+                  onClick={() => copyToClipboard(message)}
+                  className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 
+                  transition-opacity duration-300 text-white/50 hover:text-white"
+                >
+                  {copiedMessageId === message.id ? 
+                    <CheckCheck className="w-4 h-4 text-green-400" /> : 
+                    <Clipboard className="w-4 h-4" />
+                  }
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+  
   // Handle Enter key for message submission
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -124,7 +213,6 @@ function Dashboard() {
       handleSendMessage(e);
     }
   };
-  
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 text-white">
@@ -205,48 +293,11 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-black/10 relative">
+        {/* Chat Messages Area */}
+        <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-black/10 relative">
           {selectedChatId ? (
             <div className="pb-4">
-              {chats.find(chat => chat.id === selectedChatId)?.messages.map((message, index) => (
-                <div key={message.id} className="mb-4 group">
-                  {/* User Message */}
-                  <div className="flex justify-end items-start space-x-2 mb-2">
-                    <div className="bg-white/10 px-4 py-3 rounded-2xl max-w-[70%] 
-                      text-right break-words border border-white/10 
-                      relative group-hover:bg-white/20 transition-all duration-300">
-                      <div className="flex items-center justify-end space-x-2">
-                        <span className="text-white/80">{message.user}</span>
-                        <User className="w-5 h-5 text-pink-400" />
-                      </div>
-                      <span className="text-xs text-white/50 block mt-1">{message.timestamp}</span>
-                    </div>
-                  </div>
-
-                  {/* Bot Response */}
-                  <div className="flex justify-start items-start space-x-2 relative group">
-                    <Bot className="w-6 h-6 text-purple-400 mt-2" />
-                    <div className="bg-purple-800/50 px-4 py-3 rounded-2xl max-w-[70%] 
-                      text-left break-words border border-purple-700/30 
-                      relative group-hover:bg-purple-800/60 transition-all duration-300">
-                      <span className="text-white/90">{message.bot}</span>
-                      <span className="text-xs text-white/50 block mt-1">{message.timestamp}</span>
-                      
-                      {/* Copy to Clipboard Button */}
-                      <button 
-                        onClick={() => copyToClipboard(message)}
-                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 
-                        transition-opacity duration-300 text-white/50 hover:text-white"
-                      >
-                        {copiedMessageId === message.id ? 
-                          <CheckCheck className="w-4 h-4" /> : 
-                          <Clipboard className="w-4 h-4" />
-                        }
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+              {chats.find(chat => chat.id === selectedChatId)?.messages.map(renderMessage)}
               <div ref={chatEndRef} /> {/* Scroll to bottom ref */}
             </div>
           ) : (

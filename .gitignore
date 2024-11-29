@@ -26,4 +26,4 @@ yarn-error.log*
 .env
 
 #github credential
-githubapi.txt
+# /.githubapi.txt

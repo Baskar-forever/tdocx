@@ -3,6 +3,17 @@
     --secondary-color: #fff;
     --background-color: #f4f4f4;
     --text-color: #333;
+    --bg-main: #2B2D42; /* Deep Charcoal */
+    --bg-secondary: #1A202C; /* Midnight Navy */
+    --primary: #FFD700; /* Royal Gold */
+    --secondary: #6A0572; /* Imperial Purple */
+    --tertiary: #880D1E; /* Rich Burgundy */
+    --accent-light: #E5E5E5; /* Platinum Gray */
+    --accent-green: #50C878; /* Emerald Green */
+    --accent-blue: #0E4DA4; /* Sapphire Blue */
+    --hover-warm-copper: #B87333; /* Warm Copper */
+    --text-main: #F5F5F5; /* Off-White */
+    --text-secondary: #A8A8A8; /* Slate Gray */
   }
   
   .auth-container {

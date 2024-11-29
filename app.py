@@ -53,7 +53,6 @@ def login():
 
 # Dropdown Options Endpoint
 @app.route('/api/dropdown-options', methods=['GET'])
-@jwt_required()
 def get_dropdown_options():
     # Example dropdown options - replace with your actual data retrieval logic
     return jsonify({
@@ -63,7 +62,6 @@ def get_dropdown_options():
 
 # Chat Endpoint
 @app.route('/api/chat', methods=['POST'])
-
 def process_chat():
     data = request.json
     user_input = data.get('input', '')

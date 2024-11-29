@@ -2,26 +2,19 @@ import React, { useState, useEffect ,useRef } from 'react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 import { User, Bot, SendHorizontal, Clipboard, CheckCheck } from 'lucide-react';
-import DynamicSidebar from './DynamicSidebar';
+
 function Dashboard() {
   const [userEmail, setUserEmail] = useState('');
   const [dropdown1, setDropdown1] = useState('');
   const [dropdown2, setDropdown2] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [chatResponse, setChatResponse] = useState('');
-  // const [dropdown1Options] = useState(['Data Analysis', 'Machine Learning', 'Web Development']);
-  // const [dropdown2Options] = useState(['Beginner', 'Intermediate', 'Advanced']);
+  const [dropdown1Options] = useState(['Data Analysis', 'Machine Learning', 'Web Development']);
+  const [dropdown2Options] = useState(['Beginner', 'Intermediate', 'Advanced']);
   const [chats, setChats] = useState([]);
   const [selectedChatId, setSelectedChatId] = useState(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const chatEndRef = useRef(null);
-
-  const [title, setTitle] = useState('');
-  const [overview, setOverview] = useState('');
-  const [contents, setContents] = useState(['']);
-  const [examples, setExamples] = useState(['']);
-  const [format, setFormat] = useState('');
-
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -73,16 +66,10 @@ function Dashboard() {
       console.log("User Input:", chatInput);
   
       const response = await axios.post('http://localhost:5000/api/chat', {
-      input: chatInput,
-      dropdown1,
-      dropdown2,
-      title,
-      overview,
-      contents,
-      examples,
-      format,
-    });
-
+        input: chatInput,
+        dropdown1,
+        dropdown2,
+      });
   
       const newMessage = {
         id: Date.now(),
@@ -142,137 +129,64 @@ function Dashboard() {
   return (
     <div className="flex h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 text-white">
       {/* Sidebar */}
-      <DynamicSidebar
-        chats={chats}
-        selectedChatId={selectedChatId}
-        onNewChat={handleNewChat}
-        onSelectChat={selectChat}
-      />
+      <div className="w-64 bg-white/10 backdrop-blur-xl border-r border-white/20 p-4">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-500">
+            Chats
+          </h2>
+          <motion.button 
+            onClick={handleNewChat}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="bg-white/10 p-2 rounded-lg hover:bg-white/20 transition"
+          >
+            + New
+          </motion.button>
+        </div>
+        <div className="space-y-2">
+          {chats.map((chat) => (
+            <div 
+              key={chat.id}
+              onClick={() => selectChat(chat.id)}
+              className={`bg-white/10 p-2 rounded-lg hover:bg-white/20 transition cursor-pointer 
+                ${selectedChatId === chat.id ? 'bg-white/20' : ''}`}
+            >
+              Chat {chat.messages.length > 0 
+                ? chat.messages[0].user.slice(0, 20) + '...' 
+                : 'New Chat'}
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Main Content Area */}
-
-  <div className="p-4" style={{marginTop:"75px"}}>
-  {/* Title Input */}
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">Title</label>
-    <input
-      type="text"
-      value={title}
-      onChange={(e) => setTitle(e.target.value)}
-      placeholder="Enter documentation title"
-      className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white 
-        placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-pink-500"
-    />
-  </div>
-
-  {/* Overview Input */}
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">Overview</label>
-    <textarea
-      value={overview}
-      onChange={(e) => setOverview(e.target.value)}
-      placeholder="Provide a brief overview..."
-      rows={3}
-      className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white 
-        placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-pink-500"
-    />
-  </div>
-
-  {/* Contents Input */}
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">Contents</label>
-    {contents.map((content, index) => (
-      <div key={index} className="flex items-center space-x-2 mb-2">
-        <input
-          type="text"
-          value={content}
-          onChange={(e) => {
-            const newContents = [...contents];
-            newContents[index] = e.target.value;
-            setContents(newContents);
-          }}
-          placeholder={`Content item ${index + 1}`}
-          className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white 
-            placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-pink-500"
-        />
-        <button
-          type="button"
-          onClick={() => setContents(contents.filter((_, i) => i !== index))}
-          className="text-white bg-pink-500 px-3 py-1 rounded-lg"
-        >
-          Remove
-        </button>
-      </div>
-    ))}
-    <button
-      type="button"
-      onClick={() => setContents([...contents, ''])}
-      className="bg-purple-500 text-white px-4 py-2 rounded-lg mt-2"
-    >
-      Add Content
-    </button>
-  </div>
-
-  {/* Examples Input */}
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">Examples</label>
-    {examples.map((example, index) => (
-      <div key={index} className="flex items-center space-x-2 mb-2">
-        <input
-          type="text"
-          value={example}
-          onChange={(e) => {
-            const newExamples = [...examples];
-            newExamples[index] = e.target.value;
-            setExamples(newExamples);
-          }}
-          placeholder={`Example ${index + 1}`}
-          className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white 
-            placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-pink-500"
-        />
-        <button
-          type="button"
-          onClick={() => setExamples(examples.filter((_, i) => i !== index))}
-          className="text-white bg-pink-500 px-3 py-1 rounded-lg"
-        >
-          Remove
-        </button>
-      </div>
-    ))}
-    <button
-      type="button"
-      onClick={() => setExamples([...examples, ''])}
-      className="bg-purple-500 text-white px-4 py-2 rounded-lg mt-2"
-    >
-      Add Example
-    </button>
-  </div>
-
-  {/* Format Input */}
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">Format</label>
-    <select
-      value={format}
-      onChange={(e) => setFormat(e.target.value)}
-      className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white 
-        placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-pink-500"
-    >
-      <option value="">Select Format</option>
-      <option value="Markdown">Markdown</option>
-      <option value="PDF">PDF</option>
-      <option value="HTML">HTML</option>
-    </select>
-  </div>
-</div>
-
       <div className="flex-1 flex flex-col">
         {/* Header with Dropdowns */}
         <div className="flex justify-between items-center p-4 border-b border-white/20">
           <div className="flex space-x-4">
-            
-        
+            {/* Dropdown 1 */}
+            <select 
+              value={dropdown1} 
+              onChange={(e) => setDropdown1(e.target.value)}
+              className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500"
+            >
+              <option value="">Select Domain</option>
+              {dropdown1Options.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
 
-       
+            {/* Dropdown 2 */}
+            <select 
+              value={dropdown2} 
+              onChange={(e) => setDropdown2(e.target.value)}
+              className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-pink-500"
+            >
+              <option value="">Select Skill Level</option>
+              {dropdown2Options.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
           </div>
 
           {/* User and Logout */}
